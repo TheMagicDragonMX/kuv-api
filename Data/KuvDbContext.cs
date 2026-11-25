@@ -45,6 +45,11 @@ public sealed class KuvDbContext(DbContextOptions<KuvDbContext> options) : DbCon
 	public DbSet<Report> Reports => Set<Report>();
 
 	/// <summary>
+	/// User notifications for social activity, milestones, moderation, and cube-chat.
+	/// </summary>
+	public DbSet<Notification> Notifications => Set<Notification>();
+
+	/// <summary>
 	/// Saves the changes, stamping the creation and update times first.
 	/// </summary>
 	/// <returns>
@@ -148,6 +153,13 @@ public sealed class KuvDbContext(DbContextOptions<KuvDbContext> options) : DbCon
 			entity.HasOne(report => report.ReportingUser).WithMany().HasForeignKey(report => report.ReportingUserId).OnDelete(DeleteBehavior.Cascade);
 			entity.HasOne(report => report.ReportedUser).WithMany().HasForeignKey(report => report.ReportedUserId).OnDelete(DeleteBehavior.Cascade);
 			entity.ToTable(table => table.HasCheckConstraint("CK_Reports_NotSelf", "\"ReportingUserId\" <> \"ReportedUserId\""));
+		});
+
+		modelBuilder.Entity<Notification>(entity =>
+		{
+			entity.HasIndex(notification => new { notification.UserId, notification.IsRead, notification.CreatedAt });
+			entity.HasOne(notification => notification.User).WithMany().HasForeignKey(notification => notification.UserId).OnDelete(DeleteBehavior.Cascade);
+			entity.HasOne(notification => notification.Actor).WithMany().HasForeignKey(notification => notification.ActorId).OnDelete(DeleteBehavior.SetNull);
 		});
 	}
 }

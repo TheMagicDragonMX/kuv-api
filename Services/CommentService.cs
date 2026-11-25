@@ -10,7 +10,7 @@ namespace kuv_api.Services;
 /// <summary>
 /// Manages comments, replies, and comment likes on user creations.
 /// </summary>
-public sealed class CommentService(KuvDbContext dbContext, ProfilePhotoService photos)
+public sealed class CommentService(KuvDbContext dbContext, ProfilePhotoService photos, NotificationService notifications)
 {
 	/// <summary>
 	/// Maximum allowed length of a comment in characters.
@@ -20,6 +20,8 @@ public sealed class CommentService(KuvDbContext dbContext, ProfilePhotoService p
 	private readonly KuvDbContext dbContext = dbContext;
 
 	private readonly ProfilePhotoService photos = photos;
+
+	private readonly NotificationService notifications = notifications;
 
 	/// <summary>
 	/// Returns all comments and nested replies for a creation, ordered newest first.
@@ -178,12 +180,13 @@ public sealed class CommentService(KuvDbContext dbContext, ProfilePhotoService p
 			throw new BadRequestException($"El comentario no puede superar los {MaxCommentLength} caracteres.");
 		}
 
-		await EnsureCreationAccessible(viewerId, creationId);
+		var creation = await EnsureCreationAccessible(viewerId, creationId);
 
 		var user = await dbContext.Users.FirstOrDefaultAsync(user => user.Id == viewerId)
 			?? throw new NotFoundException("El usuario no existe.");
 
 		int? resolvedParentId = null;
+		int? parentAuthorId = null;
 
 		if (request.ParentCommentId is int parentId)
 		{
@@ -197,6 +200,7 @@ public sealed class CommentService(KuvDbContext dbContext, ProfilePhotoService p
 
 			// Keep threads 1 level deep: replying to a reply attaches under its root comment
 			resolvedParentId = parent.ParentCommentId ?? parent.Id;
+			parentAuthorId = parent.UserId;
 		}
 
 		var comment = new Comment
@@ -209,6 +213,17 @@ public sealed class CommentService(KuvDbContext dbContext, ProfilePhotoService p
 
 		dbContext.Comments.Add(comment);
 		await dbContext.SaveChangesAsync();
+
+		await notifications.NotifyCommentAndMentions(
+			actorId: viewerId,
+			actorUsername: user.Username,
+			creationId: creation.Id,
+			creationTitle: creation.Title,
+			creationOwnerId: creation.UserId,
+			commentId: comment.Id,
+			content: content,
+			parentCommentAuthorId: parentAuthorId
+		);
 
 		var authorPhoto = await photos.UrlFor(viewerId);
 
@@ -302,6 +317,14 @@ public sealed class CommentService(KuvDbContext dbContext, ProfilePhotoService p
 		});
 
 		await dbContext.SaveChangesAsync();
+
+		await notifications.NotifyCommentLike(
+			actorId: viewerId,
+			commentId: commentId,
+			commentAuthorId: comment.UserId,
+			creationId: comment.CreationId,
+			creationTitle: comment.Creation.Title
+		);
 	}
 
 	/// <summary>
@@ -339,10 +362,12 @@ public sealed class CommentService(KuvDbContext dbContext, ProfilePhotoService p
 		await dbContext.SaveChangesAsync();
 	}
 
-	private async Task EnsureCreationAccessible(int viewerId, int creationId)
+	private sealed record AccessibleCreation(int Id, int UserId, bool IsPublic, string Title);
+
+	private async Task<AccessibleCreation> EnsureCreationAccessible(int viewerId, int creationId)
 	{
 		var creation = await dbContext.Creations
-			.Select(creation => new { creation.Id, creation.UserId, creation.IsPublic })
+			.Select(creation => new AccessibleCreation(creation.Id, creation.UserId, creation.IsPublic, creation.Title))
 			.FirstOrDefaultAsync(creation => creation.Id == creationId)
 			?? throw new NotFoundException("La creación no existe.");
 
@@ -350,6 +375,8 @@ public sealed class CommentService(KuvDbContext dbContext, ProfilePhotoService p
 		{
 			throw new ForbiddenException("No tienes permiso para ver los comentarios de esta creación.");
 		}
+
+		return creation;
 	}
 }
 

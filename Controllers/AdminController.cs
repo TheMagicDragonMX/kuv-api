@@ -52,6 +52,40 @@ public class AdminController(AdminService adminService) : ControllerBase
 		return Ok(await adminService.SetPreview(ViewerId(), id, request));
 	}
 
+	/// <summary>
+	/// Lists moderation reports, optionally filtered by status.
+	/// </summary>
+	[HttpGet("reports")]
+	public async Task<ActionResult<List<ReportResponse>>> GetReports([FromQuery] string? status = null) =>
+		Ok(await adminService.GetReports(ViewerId(), status));
+
+	/// <summary>
+	/// Updates the status of a moderation report and notifies the reporting user.
+	/// </summary>
+	[HttpPut("reports/{id:int}/status")]
+	public async Task<ActionResult<ReportResponse>> UpdateReportStatus(int id, UpdateReportStatusRequest request) =>
+		Ok(await adminService.UpdateReportStatus(ViewerId(), id, request));
+
+	/// <summary>
+	/// Moderates a creation (hide or delete) and notifies its owner with the reason.
+	/// </summary>
+	[HttpPost("creations/{id:int}/moderate")]
+	public async Task<IActionResult> ModerateCreation(int id, ModerateContentRequest request)
+	{
+		await adminService.ModerateCreation(ViewerId(), id, request);
+		return NoContent();
+	}
+
+	/// <summary>
+	/// Deletes a comment for moderation and notifies its author with the reason.
+	/// </summary>
+	[HttpPost("comments/{id:int}/moderate")]
+	public async Task<IActionResult> ModerateComment(int id, ModerateContentRequest request)
+	{
+		await adminService.ModerateComment(ViewerId(), id, request);
+		return NoContent();
+	}
+
 	private int ViewerId()
 	{
 		var subject = User.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? User.FindFirstValue(ClaimTypes.NameIdentifier);

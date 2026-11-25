@@ -147,6 +147,7 @@ builder.Services.AddScoped<CreationService>();
 builder.Services.AddScoped<AdminService>();
 builder.Services.AddScoped<CommentService>();
 builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<FeedService>();
 builder.Services.AddSingleton<ICubeDirectory, ConfigCubeDirectory>();
 builder.Services.AddSingleton<CubeHub>();

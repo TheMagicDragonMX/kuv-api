@@ -11,7 +11,7 @@ namespace kuv_api.Services;
 /// (the viewer), because what a profile says (whether they follow each other) depends on who looks.
 /// The profile pictures are files, kept by <see cref="ProfilePhotoService"/>.
 /// </summary>
-public sealed class ProfileService(KuvDbContext dbContext, ProfilePhotoService photos)
+public sealed class ProfileService(KuvDbContext dbContext, ProfilePhotoService photos, NotificationService notifications)
 {
     /// <summary>
     /// Longest bio a profile can have, in characters.
@@ -26,6 +26,8 @@ public sealed class ProfileService(KuvDbContext dbContext, ProfilePhotoService p
     private readonly KuvDbContext dbContext = dbContext;
 
     private readonly ProfilePhotoService photos = photos;
+
+    private readonly NotificationService notifications = notifications;
 
     /// <summary>
     /// The profile of a user as the viewer sees it.
@@ -292,6 +294,7 @@ public sealed class ProfileService(KuvDbContext dbContext, ProfilePhotoService p
         {
             dbContext.Follows.Add(new Follow { FollowerId = viewerId, FollowedId = userId });
             await dbContext.SaveChangesAsync();
+            await notifications.NotifyFollow(viewerId, userId);
         }
 
         return await GetProfile(viewerId, userId);

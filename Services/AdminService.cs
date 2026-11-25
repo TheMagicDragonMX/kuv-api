@@ -10,11 +10,13 @@ namespace kuv_api.Services;
 /// What only super admins can do (<see cref="Models.Entities.User.IsSuperAdmin"/>). Every method checks the viewer
 /// first, then does the work through the service it belongs to.
 /// </summary>
-public sealed class AdminService(KuvDbContext dbContext, CreationService creationService)
+public sealed class AdminService(KuvDbContext dbContext, CreationService creationService, NotificationService notifications)
 {
     private readonly KuvDbContext dbContext = dbContext;
 
     private readonly CreationService creationService = creationService;
+
+    private readonly NotificationService notifications = notifications;
 
     /// <summary>
     /// Every creation of every user, the most recent first.
@@ -58,6 +60,140 @@ public sealed class AdminService(KuvDbContext dbContext, CreationService creatio
         await RequireSuperAdmin(viewerId);
 
         return await creationService.SetPreview(creationId, request);
+    }
+
+    /// <summary>
+    /// Lists moderation reports, optionally filtered by status.
+    /// </summary>
+    public async Task<List<ReportResponse>> GetReports(int viewerId, string? status = null)
+    {
+        await RequireSuperAdmin(viewerId);
+
+        var query = dbContext.Reports.AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalized = status.Trim().ToLowerInvariant();
+            query = query.Where(report => report.Status == normalized);
+        }
+
+        return await query
+            .OrderByDescending(report => report.CreatedAt)
+            .ThenByDescending(report => report.Id)
+            .Select(report => new ReportResponse(
+                report.Id,
+                report.TargetType,
+                report.TargetId,
+                report.ReportedUserId,
+                report.Category,
+                report.Details,
+                report.Status,
+                report.CreatedAt
+            ))
+            .ToListAsync();
+    }
+
+    /// <summary>
+    /// Updates the review status of a report and notifies the user who submitted it.
+    /// </summary>
+    /// <exception cref="BadRequestException">
+    /// The status is not valid.
+    /// </exception>
+    /// <exception cref="NotFoundException">
+    /// The report does not exist.
+    /// </exception>
+    public async Task<ReportResponse> UpdateReportStatus(int viewerId, int reportId, UpdateReportStatusRequest request)
+    {
+        await RequireSuperAdmin(viewerId);
+
+        var status = request.Status?.Trim().ToLowerInvariant() ?? string.Empty;
+
+        if (status is not ("reviewed" or "resolved" or "dismissed"))
+        {
+            throw new BadRequestException("El estado del reporte debe ser reviewed, resolved o dismissed.");
+        }
+
+        var report = await dbContext.Reports.FirstOrDefaultAsync(item => item.Id == reportId)
+            ?? throw new NotFoundException("El reporte no existe.");
+
+        report.Status = status;
+        await dbContext.SaveChangesAsync();
+
+        await notifications.NotifyReportStatus(report.ReportingUserId, viewerId, report.Id, status, request.Note);
+
+        return new ReportResponse(
+            report.Id,
+            report.TargetType,
+            report.TargetId,
+            report.ReportedUserId,
+            report.Category,
+            report.Details,
+            report.Status,
+            report.CreatedAt
+        );
+    }
+
+    /// <summary>
+    /// Hides or deletes a creation for moderation reasons and notifies its owner.
+    /// </summary>
+    public async Task ModerateCreation(int viewerId, int creationId, ModerateContentRequest request)
+    {
+        await RequireSuperAdmin(viewerId);
+
+        var action = request.Action?.Trim().ToLowerInvariant() ?? string.Empty;
+        var reason = request.Reason?.Trim() ?? string.Empty;
+
+        if (action is not ("hide" or "delete"))
+        {
+            throw new BadRequestException("La acción debe ser hide o delete.");
+        }
+
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            throw new BadRequestException("Debes indicar el motivo de la moderación.");
+        }
+
+        var creation = await dbContext.Creations.FirstOrDefaultAsync(item => item.Id == creationId)
+            ?? throw new NotFoundException("La creación no existe.");
+
+        var ownerId = creation.UserId;
+
+        if (action == "hide")
+        {
+            creation.IsPublic = false;
+            await dbContext.SaveChangesAsync();
+        }
+        else
+        {
+            dbContext.Creations.Remove(creation);
+            await dbContext.SaveChangesAsync();
+        }
+
+        await notifications.NotifyModeration(ownerId, viewerId, "creation", creationId, action, reason);
+    }
+
+    /// <summary>
+    /// Deletes a comment for moderation reasons and notifies its author.
+    /// </summary>
+    public async Task ModerateComment(int viewerId, int commentId, ModerateContentRequest request)
+    {
+        await RequireSuperAdmin(viewerId);
+
+        var reason = request.Reason?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            throw new BadRequestException("Debes indicar el motivo de la moderación.");
+        }
+
+        var comment = await dbContext.Comments.FirstOrDefaultAsync(item => item.Id == commentId)
+            ?? throw new NotFoundException("El comentario no existe.");
+
+        var ownerId = comment.UserId;
+        dbContext.Comments.Remove(comment);
+        await dbContext.SaveChangesAsync();
+
+        await notifications.NotifyModeration(ownerId, viewerId, "comment", commentId, "delete", reason);
     }
 
     /// <summary>

@@ -12,9 +12,11 @@ namespace kuv_api.Services;
 /// Manages user creations: what describes them is in the database, and each one has its own folder on disk with its
 /// program file, its videos and its thumbnail (see <see cref="CreationStorage"/>).
 /// </summary>
-public sealed class CreationService(KuvDbContext db, CreationStorage storage, ProgramFileValidator validator)
+public sealed class CreationService(KuvDbContext db, CreationStorage storage, ProgramFileValidator validator, NotificationService notifications)
 {
 	private readonly KuvDbContext db = db;
+
+	private readonly NotificationService notifications = notifications;
 
 	/// <summary>
 	/// Opens the video of a creation for a theme, with its content type. Whoever receives the video must dispose its
@@ -155,6 +157,11 @@ public sealed class CreationService(KuvDbContext db, CreationStorage storage, Pr
 			throw;
 		}
 
+		if (creation.IsPublic)
+		{
+			await notifications.NotifyFollowersOfPublicCreation(userId, creation.Id, creation.Title);
+		}
+
 		return new CreationDetailResponse(ToResponse(creation), programFile);
 	}
 
@@ -182,6 +189,8 @@ public sealed class CreationService(KuvDbContext db, CreationStorage storage, Pr
 
 		creation.Description = request.Description?.Trim();
 
+		var wasPublic = creation.IsPublic;
+
 		if (request.IsPublic.HasValue)
 		{
 			creation.IsPublic = request.IsPublic.Value;
@@ -201,6 +210,11 @@ public sealed class CreationService(KuvDbContext db, CreationStorage storage, Pr
 
 		await db.SaveChangesAsync();
 
+		if (!wasPublic && creation.IsPublic)
+		{
+			await notifications.NotifyFollowersOfPublicCreation(userId, creation.Id, creation.Title);
+		}
+
 		return await ToDetailResponse(creation);
 	}
 
@@ -217,8 +231,14 @@ public sealed class CreationService(KuvDbContext db, CreationStorage storage, Pr
 			throw new ForbiddenException("You are not allowed to edit this creation.");
 		}
 
+		var wasPublic = creation.IsPublic;
 		creation.IsPublic = isPublic;
 		await db.SaveChangesAsync();
+
+		if (!wasPublic && creation.IsPublic)
+		{
+			await notifications.NotifyFollowersOfPublicCreation(userId, creation.Id, creation.Title);
+		}
 
 		return ToResponse(creation);
 	}
