@@ -27,41 +27,50 @@ public sealed class FeedService(KuvDbContext dbContext, ProfilePhotoService phot
     /// <summary>
     /// The newest public creations, the most recent first.
     /// </summary>
+    /// <param name="viewerId">
+    /// Identifier of the signed-in user, to say which of them they liked.
+    /// </param>
     /// <param name="limit">
     /// How many to answer at most. It is kept between 1 and <see cref="MaxLimit"/>.
     /// </param>
     /// <returns>
     /// The creations, newest first.
     /// </returns>
-    public async Task<List<FeedCreationResponse>> NewCreations(int limit)
+    public async Task<List<FeedCreationResponse>> NewCreations(int viewerId, int limit)
     {
-        return await Newest(Math.Clamp(limit, 1, MaxLimit));
+        return await Newest(viewerId, Math.Clamp(limit, 1, MaxLimit));
     }
 
     /// <summary>
     /// The top creation: the one the home page shows above the categories, bigger than the rest. For now it is the
     /// newest public creation.
     /// </summary>
+    /// <param name="viewerId">
+    /// Identifier of the signed-in user, to say whether they liked it.
+    /// </param>
     /// <returns>
     /// The top creation, or null when there is no public creation yet.
     /// </returns>
-    public async Task<FeedCreationResponse?> TopCreation()
+    public async Task<FeedCreationResponse?> TopCreation(int viewerId)
     {
-        var creations = await Newest(1);
+        var creations = await Newest(viewerId, 1);
 
         return creations.FirstOrDefault();
     }
 
     /// <summary>
-    /// The newest public creations as the feed shows them, with the picture of each author.
+    /// The newest public creations as the feed shows them, with the picture of each author and their likes.
     /// </summary>
+    /// <param name="viewerId">
+    /// Identifier of the signed-in user, to say which of them they liked.
+    /// </param>
     /// <param name="count">
     /// How many to answer at most.
     /// </param>
     /// <returns>
     /// The creations, newest first.
     /// </returns>
-    private async Task<List<FeedCreationResponse>> Newest(int count)
+    private async Task<List<FeedCreationResponse>> Newest(int viewerId, int count)
     {
         var creations = await dbContext.Creations
             .Where(creation => creation.IsPublic)
@@ -76,7 +85,12 @@ public sealed class FeedService(KuvDbContext dbContext, ProfilePhotoService phot
                 creation.UserId,
                 creation.User.Username,
                 creation.HasVideo,
-                creation.CreatedAt
+                creation.CreatedAt,
+                Likes = dbContext.CreationLikes.Count(like => like.CreationId == creation.Id),
+                LikedByViewer = dbContext.CreationLikes.Any(like =>
+                    like.CreationId == creation.Id &&
+                    like.UserId == viewerId
+                )
             })
             .ToListAsync();
 
@@ -98,7 +112,9 @@ public sealed class FeedService(KuvDbContext dbContext, ProfilePhotoService phot
                 creation.Username,
                 urls[creation.UserId],
                 creation.HasVideo,
-                creation.CreatedAt
+                creation.CreatedAt,
+                creation.Likes,
+                creation.LikedByViewer
             ))
             .ToList();
     }

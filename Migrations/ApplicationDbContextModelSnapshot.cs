@@ -115,6 +115,26 @@ namespace kuv_api.Migrations
                     b.ToTable("Creations");
                 });
 
+            modelBuilder.Entity("kuv_api.Models.Entities.CreationLike", b =>
+                {
+                    b.Property<int>("CreationId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("CreationId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("CreationId", "CreatedAt");
+
+                    b.ToTable("CreationLikes");
+                });
+
             modelBuilder.Entity("kuv_api.Models.Entities.Follow", b =>
                 {
                     b.Property<int>("FollowerId")
@@ -366,6 +386,25 @@ namespace kuv_api.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("kuv_api.Models.Entities.CreationLike", b =>
+                {
+                    b.HasOne("kuv_api.Models.Entities.Creation", "Creation")
+                        .WithMany()
+                        .HasForeignKey("CreationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("kuv_api.Models.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Creation");
 
                     b.Navigation("User");
                 });

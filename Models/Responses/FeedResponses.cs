@@ -27,6 +27,12 @@ namespace kuv_api.Models.Responses;
 /// <param name="CreatedAt">
 /// When the creation was created.
 /// </param>
+/// <param name="Likes">
+/// How many users liked it, the viewer included.
+/// </param>
+/// <param name="LikedByViewer">
+/// Whether the signed-in user liked it.
+/// </param>
 public sealed record FeedCreationResponse(
     int Id,
     string Title,
@@ -35,5 +41,7 @@ public sealed record FeedCreationResponse(
     string AuthorUsername,
     string? AuthorPhoto,
     bool HasVideo,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    int Likes,
+    bool LikedByViewer
 );

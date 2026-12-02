@@ -1,3 +1,6 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using kuv_api.Models.Exceptions;
 using kuv_api.Models.Responses;
 using kuv_api.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -27,7 +30,7 @@ public class FeedController(FeedService feedService) : ControllerBase
     [HttpGet("new")]
     public async Task<ActionResult<List<FeedCreationResponse>>> New([FromQuery] int limit = FeedService.DefaultLimit)
     {
-        return Ok(await feedService.NewCreations(limit));
+        return Ok(await feedService.NewCreations(ViewerId(), limit));
     }
 
     /// <summary>
@@ -40,7 +43,7 @@ public class FeedController(FeedService feedService) : ControllerBase
     [HttpGet("top")]
     public async Task<ActionResult<FeedCreationResponse>> Top()
     {
-        var creation = await feedService.TopCreation();
+        var creation = await feedService.TopCreation(ViewerId());
 
         if (creation is null)
         {
@@ -48,5 +51,17 @@ public class FeedController(FeedService feedService) : ControllerBase
         }
 
         return Ok(creation);
+    }
+
+    private int ViewerId()
+    {
+        var subject = User.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!int.TryParse(subject, out var userId))
+        {
+            throw new UnauthorizedException("The token has no valid user.");
+        }
+
+        return userId;
     }
 }

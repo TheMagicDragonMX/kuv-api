@@ -40,6 +40,11 @@ public sealed class KuvDbContext(DbContextOptions<KuvDbContext> options) : DbCon
 	public DbSet<CommentLike> CommentLikes => Set<CommentLike>();
 
 	/// <summary>
+	/// Likes on creations.
+	/// </summary>
+	public DbSet<CreationLike> CreationLikes => Set<CreationLike>();
+
+	/// <summary>
 	/// Moderation reports on animations, users, and comments.
 	/// </summary>
 	public DbSet<Report> Reports => Set<Report>();
@@ -143,6 +148,16 @@ public sealed class KuvDbContext(DbContextOptions<KuvDbContext> options) : DbCon
 			entity.HasKey(like => new { like.CommentId, like.UserId });
 			entity.HasIndex(like => like.UserId);
 			entity.HasOne(like => like.Comment).WithMany().HasForeignKey(like => like.CommentId).OnDelete(DeleteBehavior.Cascade);
+			entity.HasOne(like => like.User).WithMany().HasForeignKey(like => like.UserId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		// The index on the creation and the time serves the counts per creation, and later the most liked of a period
+		modelBuilder.Entity<CreationLike>(entity =>
+		{
+			entity.HasKey(like => new { like.CreationId, like.UserId });
+			entity.HasIndex(like => like.UserId);
+			entity.HasIndex(like => new { like.CreationId, like.CreatedAt });
+			entity.HasOne(like => like.Creation).WithMany().HasForeignKey(like => like.CreationId).OnDelete(DeleteBehavior.Cascade);
 			entity.HasOne(like => like.User).WithMany().HasForeignKey(like => like.UserId).OnDelete(DeleteBehavior.Cascade);
 		});
 

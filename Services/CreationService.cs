@@ -339,6 +339,82 @@ public sealed class CreationService(KuvDbContext db, CreationStorage storage, Pr
 	/// <exception cref="ForbiddenException">
 	/// It is someone else's private creation and the viewer is not a super admin.
 	/// </exception>
+	/// <summary>
+	/// Adds a like from the signed-in user to a creation. Liking a creation already liked changes nothing.
+	/// </summary>
+	/// <param name="viewerId">
+	/// Identifier of the signed-in user.
+	/// </param>
+	/// <param name="creationId">
+	/// Identifier of the creation.
+	/// </param>
+	/// <exception cref="NotFoundException">
+	/// The creation does not exist.
+	/// </exception>
+	/// <exception cref="ForbiddenException">
+	/// The creation is private and the viewer is neither its owner nor a super admin.
+	/// </exception>
+	public async Task LikeCreation(int viewerId, int creationId)
+	{
+		var creation = await db.Creations.FindAsync(creationId)
+			?? throw new NotFoundException($"Creation {creationId} was not found.");
+
+		await EnsureCanSee(creation, viewerId);
+
+		var alreadyLiked = await db.CreationLikes.AnyAsync(like =>
+			like.CreationId == creationId &&
+			like.UserId == viewerId
+		);
+
+		if (alreadyLiked)
+		{
+			return;
+		}
+
+		db.CreationLikes.Add(new CreationLike
+		{
+			CreationId = creationId,
+			UserId = viewerId
+		});
+
+		await db.SaveChangesAsync();
+	}
+
+	/// <summary>
+	/// Takes back the like of the signed-in user on a creation. Taking back a like that was not given changes nothing.
+	/// </summary>
+	/// <param name="viewerId">
+	/// Identifier of the signed-in user.
+	/// </param>
+	/// <param name="creationId">
+	/// Identifier of the creation.
+	/// </param>
+	/// <exception cref="NotFoundException">
+	/// The creation does not exist.
+	/// </exception>
+	public async Task UnlikeCreation(int viewerId, int creationId)
+	{
+		var exists = await db.Creations.AnyAsync(creation => creation.Id == creationId);
+
+		if (!exists)
+		{
+			throw new NotFoundException($"Creation {creationId} was not found.");
+		}
+
+		var like = await db.CreationLikes.FirstOrDefaultAsync(like =>
+			like.CreationId == creationId &&
+			like.UserId == viewerId
+		);
+
+		if (like is null)
+		{
+			return;
+		}
+
+		db.CreationLikes.Remove(like);
+		await db.SaveChangesAsync();
+	}
+
 	private async Task EnsureCanSee(Creation creation, int viewerId)
 	{
 		if (creation.UserId == viewerId || creation.IsPublic)

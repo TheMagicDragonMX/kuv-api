@@ -47,6 +47,38 @@ public class CreationsController(CreationService creationService) : ControllerBa
 	}
 
 	/// <summary>
+	/// Adds a like from the signed-in user to a creation. Liking it again changes nothing.
+	/// </summary>
+	/// <param name="id">
+	/// Identifier of the creation.
+	/// </param>
+	/// <returns>
+	/// 204 No Content.
+	/// </returns>
+	[HttpPut("{id:int}/like")]
+	public async Task<IActionResult> Like(int id)
+	{
+		await creationService.LikeCreation(ViewerId(), id);
+		return NoContent();
+	}
+
+	/// <summary>
+	/// Takes back the like of the signed-in user on a creation. Taking back a like that was not given changes nothing.
+	/// </summary>
+	/// <param name="id">
+	/// Identifier of the creation.
+	/// </param>
+	/// <returns>
+	/// 204 No Content.
+	/// </returns>
+	[HttpDelete("{id:int}/like")]
+	public async Task<IActionResult> Unlike(int id)
+	{
+		await creationService.UnlikeCreation(ViewerId(), id);
+		return NoContent();
+	}
+
+	/// <summary>
 	/// Streams or serves the video file for a creation, the one recorded for a theme (<c>dark</c>, the default, or
 	/// <c>light</c>).
 	/// </summary>
