@@ -13,9 +13,11 @@ namespace kuv_api.Services;
 /// Manages user creations: what describes them is in the database, and each one has its own folder on disk with its
 /// program file, its videos and its thumbnail (see <see cref="CreationStorage"/>).
 /// </summary>
-public sealed class CreationService(KuvDbContext db, CreationStorage storage, ProgramFileValidator validator, NotificationService notifications)
+public sealed class CreationService(KuvDbContext db, CreationStorage storage, ProgramFileValidator validator, NotificationService notifications, FeedService feed)
 {
 	private readonly KuvDbContext db = db;
+
+	private readonly FeedService feed = feed;
 
 	private readonly NotificationService notifications = notifications;
 
@@ -107,6 +109,27 @@ public sealed class CreationService(KuvDbContext db, CreationStorage storage, Pr
 		await EnsureCanSee(creation, viewerId);
 
 		return await ToDetailResponse(creation);
+	}
+
+	/// <summary>
+	/// What describes a creation for the page that shows it, without its program: the same as a creation of the feed,
+	/// with its author and its likes. It is fetched apart from the program, so the page can show it while the program
+	/// is still on its way.
+	/// </summary>
+	/// <exception cref="NotFoundException">
+	/// The creation does not exist.
+	/// </exception>
+	/// <exception cref="ForbiddenException">
+	/// The creation is private and the viewer is neither its owner nor a super admin.
+	/// </exception>
+	public async Task<FeedCreationResponse> GetCreationInfo(int viewerId, int creationId)
+	{
+		var creation = await db.Creations.FindAsync(creationId)
+			?? throw new NotFoundException($"Creation {creationId} was not found.");
+
+		await EnsureCanSee(creation, viewerId);
+
+		return await feed.Describe(viewerId, creationId);
 	}
 
 	/// <summary>

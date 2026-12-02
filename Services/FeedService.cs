@@ -1,5 +1,6 @@
 using kuv_api.Data;
 using kuv_api.Models.Entities;
+using kuv_api.Models.Exceptions;
 using kuv_api.Models.Responses;
 using Microsoft.EntityFrameworkCore;
 
@@ -150,6 +151,28 @@ public sealed class FeedService(KuvDbContext dbContext, ProfilePhotoService phot
         var creations = await Answer(viewerId, Newest(PublicCreations()), 1);
 
         return creations.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// One creation as the feed shows it, whether it is public or not: who may see it is up to the caller.
+    /// </summary>
+    /// <param name="viewerId">
+    /// Identifier of the signed-in user, to say whether they liked it.
+    /// </param>
+    /// <param name="creationId">
+    /// Identifier of the creation.
+    /// </param>
+    /// <returns>
+    /// The creation with its author and its likes.
+    /// </returns>
+    /// <exception cref="NotFoundException">
+    /// The creation does not exist.
+    /// </exception>
+    public async Task<FeedCreationResponse> Describe(int viewerId, int creationId)
+    {
+        var creations = await Answer(viewerId, dbContext.Creations.Where(creation => creation.Id == creationId), 1);
+
+        return creations.FirstOrDefault() ?? throw new NotFoundException($"Creation {creationId} was not found.");
     }
 
     /// <summary>

@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using kuv_api.Models.Exceptions;
 using kuv_api.Models.Requests;
+using kuv_api.Models.Responses;
 using kuv_api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -44,6 +45,37 @@ public class CreationsController(CreationService creationService) : ControllerBa
 	public async Task<ActionResult<CreationDetailResponse>> GetCreation(int id)
 	{
 		return Ok(await creationService.GetCreation(ViewerId(), id));
+	}
+
+	/// <summary>
+	/// What describes a creation, without its program: its title, its description, its author (with their picture)
+	/// and its likes, like a creation of the feed.
+	/// </summary>
+	/// <param name="id">
+	/// Identifier of the creation.
+	/// </param>
+	/// <returns>
+	/// 200 OK with the creation.
+	/// </returns>
+	[HttpGet("{id:int}/info")]
+	public async Task<ActionResult<FeedCreationResponse>> GetCreationInfo(int id)
+	{
+		return Ok(await creationService.GetCreationInfo(ViewerId(), id));
+	}
+
+	/// <summary>
+	/// The program file of a creation alone: its <c>version</c>, the <c>program</c> and the <c>environment</c>.
+	/// </summary>
+	/// <param name="id">
+	/// Identifier of the creation.
+	/// </param>
+	/// <returns>
+	/// 200 OK with the program file.
+	/// </returns>
+	[HttpGet("{id:int}/program")]
+	public async Task<IActionResult> GetProgram(int id)
+	{
+		return Ok(await creationService.GetProgramFile(ViewerId(), id));
 	}
 
 	/// <summary>
