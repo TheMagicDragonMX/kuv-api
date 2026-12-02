@@ -29,4 +29,24 @@ public class FeedController(FeedService feedService) : ControllerBase
     {
         return Ok(await feedService.NewCreations(limit));
     }
+
+    /// <summary>
+    /// The top creation, which the home page shows above the categories, bigger than the rest. For now it is the
+    /// newest public creation.
+    /// </summary>
+    /// <returns>
+    /// 200 OK with the creation, or 204 No Content when there is no public creation yet.
+    /// </returns>
+    [HttpGet("top")]
+    public async Task<ActionResult<FeedCreationResponse>> Top()
+    {
+        var creation = await feedService.TopCreation();
+
+        if (creation is null)
+        {
+            return NoContent();
+        }
+
+        return Ok(creation);
+    }
 }

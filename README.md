@@ -156,11 +156,12 @@ creations/7/
 
 ### Feed
 
-The home page of the web app is a feed of categories. Each category has its own endpoint under `/feed` (`Controllers/FeedController.cs`, `Services/FeedService.cs`) and needs a token. They only ever return **public** creations, with the author's username and picture, and take `?limit=` (default `20`, between `1` and `50`).
+The home page of the web app is a feed of categories. Each category has its own endpoint under `/feed` (`Controllers/FeedController.cs`, `Services/FeedService.cs`) and needs a token. They only ever return **public** creations, with the author's username and picture. Each creation has `id`, `title`, `description` (or null), `authorId`, `authorUsername`, `authorPhoto` (a path on the API, or null), `hasVideo` and `createdAt`; its video is at `/creations/{id}/video?theme=dark` (or `light`) and its thumbnail at `/creations/{id}/thumbnail`.
 
 | Endpoint | What it does |
 |---|---|
-| `GET /feed/new` | The newest public creations, the most recent first. Each one has `id`, `title`, `authorId`, `authorUsername`, `authorPhoto` (a path on the API, or null), `hasVideo` and `createdAt`; its video is at `/creations/{id}/video?theme=dark` (or `light`) and its thumbnail at `/creations/{id}/thumbnail`. |
+| `GET /feed/top` | The top creation, which the home page shows big above the categories: for now, the newest public creation. `204 No Content` when there is no public creation yet. |
+| `GET /feed/new` | The newest public creations, the most recent first. Takes `?limit=` (default `20`, between `1` and `50`). |
 
 The other categories (most liked today, this week, all time) do not have an endpoint yet: the web app shows them empty.
 

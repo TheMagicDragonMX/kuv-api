@@ -35,8 +35,34 @@ public sealed class FeedService(KuvDbContext dbContext, ProfilePhotoService phot
     /// </returns>
     public async Task<List<FeedCreationResponse>> NewCreations(int limit)
     {
-        var count = Math.Clamp(limit, 1, MaxLimit);
+        return await Newest(Math.Clamp(limit, 1, MaxLimit));
+    }
 
+    /// <summary>
+    /// The top creation: the one the home page shows above the categories, bigger than the rest. For now it is the
+    /// newest public creation.
+    /// </summary>
+    /// <returns>
+    /// The top creation, or null when there is no public creation yet.
+    /// </returns>
+    public async Task<FeedCreationResponse?> TopCreation()
+    {
+        var creations = await Newest(1);
+
+        return creations.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The newest public creations as the feed shows them, with the picture of each author.
+    /// </summary>
+    /// <param name="count">
+    /// How many to answer at most.
+    /// </param>
+    /// <returns>
+    /// The creations, newest first.
+    /// </returns>
+    private async Task<List<FeedCreationResponse>> Newest(int count)
+    {
         var creations = await dbContext.Creations
             .Where(creation => creation.IsPublic)
             .OrderByDescending(creation => creation.CreatedAt)
@@ -46,6 +72,7 @@ public sealed class FeedService(KuvDbContext dbContext, ProfilePhotoService phot
             {
                 creation.Id,
                 creation.Title,
+                creation.Description,
                 creation.UserId,
                 creation.User.Username,
                 creation.HasVideo,
@@ -66,6 +93,7 @@ public sealed class FeedService(KuvDbContext dbContext, ProfilePhotoService phot
             .Select(creation => new FeedCreationResponse(
                 creation.Id,
                 creation.Title,
+                creation.Description,
                 creation.UserId,
                 creation.Username,
                 urls[creation.UserId],

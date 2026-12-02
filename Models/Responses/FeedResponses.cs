@@ -9,6 +9,9 @@ namespace kuv_api.Models.Responses;
 /// <param name="Title">
 /// Title of the creation.
 /// </param>
+/// <param name="Description">
+/// What its author wrote about it, or null when they wrote nothing.
+/// </param>
 /// <param name="AuthorId">
 /// Identifier of the user who made it.
 /// </param>
@@ -27,6 +30,7 @@ namespace kuv_api.Models.Responses;
 public sealed record FeedCreationResponse(
     int Id,
     string Title,
+    string? Description,
     int AuthorId,
     string AuthorUsername,
     string? AuthorPhoto,
