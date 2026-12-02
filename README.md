@@ -161,9 +161,12 @@ The home page of the web app is a feed of categories. Each category has its own 
 | Endpoint | What it does |
 |---|---|
 | `GET /feed/top` | The top creation, which the home page shows big above the categories: for now, the newest public creation. `204 No Content` when there is no public creation yet. |
-| `GET /feed/new` | The newest public creations, the most recent first. Takes `?limit=` (default `20`, between `1` and `50`). |
+| `GET /feed/new` | The newest public creations, the most recent first. |
+| `GET /feed/month` | The public creations most liked of the month: by the likes given in the last 30 days (a rolling window, so it does not empty out when a month starts), the most liked first. Only creations liked in those days are in it. |
+| `GET /feed/all-time` | The public creations most liked ever, the most liked first. Only creations with at least one like are in it. |
+| `GET /feed/following` | The newest public creations of the users the signed-in user follows, the most recent first. |
 
-The other categories (most liked today, this week, all time) do not have an endpoint yet: the web app shows them empty.
+The lists take `?limit=` (default `20`, between `1` and `50`). In the rankings, ties go to the newest creation; `likes` is always the total of a creation, also in `month`.
 
 ### Endpoints
 

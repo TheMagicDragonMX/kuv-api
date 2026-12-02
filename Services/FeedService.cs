@@ -1,4 +1,5 @@
 using kuv_api.Data;
+using kuv_api.Models.Entities;
 using kuv_api.Models.Responses;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,6 +21,12 @@ public sealed class FeedService(KuvDbContext dbContext, ProfilePhotoService phot
     /// </summary>
     public const int MaxLimit = 50;
 
+    /// <summary>
+    /// Days back the likes count for the most liked of the month: a rolling window, so the category does not empty
+    /// out when a new month starts.
+    /// </summary>
+    public const int MonthDays = 30;
+
     private readonly KuvDbContext dbContext = dbContext;
 
     private readonly ProfilePhotoService photos = photos;
@@ -38,7 +45,94 @@ public sealed class FeedService(KuvDbContext dbContext, ProfilePhotoService phot
     /// </returns>
     public async Task<List<FeedCreationResponse>> NewCreations(int viewerId, int limit)
     {
-        return await Newest(viewerId, Math.Clamp(limit, 1, MaxLimit));
+        return await Answer(viewerId, Newest(PublicCreations()), Clamp(limit));
+    }
+
+    /// <summary>
+    /// The public creations most liked of the month: by the likes they got in the last <see cref="MonthDays"/> days,
+    /// the most liked first. Only the ones liked in those days are in it; ties go to the newest.
+    /// </summary>
+    /// <param name="viewerId">
+    /// Identifier of the signed-in user, to say which of them they liked.
+    /// </param>
+    /// <param name="limit">
+    /// How many to answer at most. It is kept between 1 and <see cref="MaxLimit"/>.
+    /// </param>
+    /// <returns>
+    /// The creations, most liked in the last days first.
+    /// </returns>
+    public async Task<List<FeedCreationResponse>> MonthCreations(int viewerId, int limit)
+    {
+        var start = DateTime.UtcNow.AddDays(-MonthDays);
+
+        var creations = PublicCreations()
+            .Select(creation => new
+            {
+                Creation = creation,
+                Likes = dbContext.CreationLikes.Count(like =>
+                    like.CreationId == creation.Id &&
+                    like.CreatedAt >= start
+                )
+            })
+            .Where(ranked => ranked.Likes > 0)
+            .OrderByDescending(ranked => ranked.Likes)
+            .ThenByDescending(ranked => ranked.Creation.CreatedAt)
+            .ThenByDescending(ranked => ranked.Creation.Id)
+            .Select(ranked => ranked.Creation);
+
+        return await Answer(viewerId, creations, Clamp(limit));
+    }
+
+    /// <summary>
+    /// The public creations most liked ever, the most liked first. Only the ones with a like are in it; ties go to the
+    /// newest.
+    /// </summary>
+    /// <param name="viewerId">
+    /// Identifier of the signed-in user, to say which of them they liked.
+    /// </param>
+    /// <param name="limit">
+    /// How many to answer at most. It is kept between 1 and <see cref="MaxLimit"/>.
+    /// </param>
+    /// <returns>
+    /// The creations, most liked first.
+    /// </returns>
+    public async Task<List<FeedCreationResponse>> AllTimeCreations(int viewerId, int limit)
+    {
+        var creations = PublicCreations()
+            .Select(creation => new
+            {
+                Creation = creation,
+                Likes = dbContext.CreationLikes.Count(like => like.CreationId == creation.Id)
+            })
+            .Where(ranked => ranked.Likes > 0)
+            .OrderByDescending(ranked => ranked.Likes)
+            .ThenByDescending(ranked => ranked.Creation.CreatedAt)
+            .ThenByDescending(ranked => ranked.Creation.Id)
+            .Select(ranked => ranked.Creation);
+
+        return await Answer(viewerId, creations, Clamp(limit));
+    }
+
+    /// <summary>
+    /// The newest public creations of the users the signed-in user follows, the most recent first.
+    /// </summary>
+    /// <param name="viewerId">
+    /// Identifier of the signed-in user, whose follows choose the authors and who is told which of them they liked.
+    /// </param>
+    /// <param name="limit">
+    /// How many to answer at most. It is kept between 1 and <see cref="MaxLimit"/>.
+    /// </param>
+    /// <returns>
+    /// The creations, newest first.
+    /// </returns>
+    public async Task<List<FeedCreationResponse>> FollowingCreations(int viewerId, int limit)
+    {
+        var creations = PublicCreations().Where(creation => dbContext.Follows.Any(follow =>
+            follow.FollowerId == viewerId &&
+            follow.FollowedId == creation.UserId
+        ));
+
+        return await Answer(viewerId, Newest(creations), Clamp(limit));
     }
 
     /// <summary>
@@ -53,29 +147,56 @@ public sealed class FeedService(KuvDbContext dbContext, ProfilePhotoService phot
     /// </returns>
     public async Task<FeedCreationResponse?> TopCreation(int viewerId)
     {
-        var creations = await Newest(viewerId, 1);
+        var creations = await Answer(viewerId, Newest(PublicCreations()), 1);
 
         return creations.FirstOrDefault();
     }
 
     /// <summary>
-    /// The newest public creations as the feed shows them, with the picture of each author and their likes.
+    /// A limit asked for, kept between 1 and <see cref="MaxLimit"/>.
+    /// </summary>
+    private static int Clamp(int limit)
+    {
+        return Math.Clamp(limit, 1, MaxLimit);
+    }
+
+    /// <summary>
+    /// The creations the feed may show: only public ones.
+    /// </summary>
+    private IQueryable<Creation> PublicCreations()
+    {
+        return dbContext.Creations.Where(creation => creation.IsPublic);
+    }
+
+    /// <summary>
+    /// Creations in order, the most recent first.
+    /// </summary>
+    private static IQueryable<Creation> Newest(IQueryable<Creation> creations)
+    {
+        return creations
+            .OrderByDescending(creation => creation.CreatedAt)
+            .ThenByDescending(creation => creation.Id);
+    }
+
+    /// <summary>
+    /// The first creations of a query, in its order, as the feed shows them: with the picture of each author, their
+    /// likes and whether the viewer liked them.
     /// </summary>
     /// <param name="viewerId">
     /// Identifier of the signed-in user, to say which of them they liked.
+    /// </param>
+    /// <param name="creations">
+    /// The creations, already filtered and in order.
     /// </param>
     /// <param name="count">
     /// How many to answer at most.
     /// </param>
     /// <returns>
-    /// The creations, newest first.
+    /// The creations, in the order of the query.
     /// </returns>
-    private async Task<List<FeedCreationResponse>> Newest(int viewerId, int count)
+    private async Task<List<FeedCreationResponse>> Answer(int viewerId, IQueryable<Creation> creations, int count)
     {
-        var creations = await dbContext.Creations
-            .Where(creation => creation.IsPublic)
-            .OrderByDescending(creation => creation.CreatedAt)
-            .ThenByDescending(creation => creation.Id)
+        var rows = await creations
             .Take(count)
             .Select(creation => new
             {
@@ -95,7 +216,7 @@ public sealed class FeedService(KuvDbContext dbContext, ProfilePhotoService phot
             .ToListAsync();
 
         // One lookup per author, not per creation: an author can have several in the list
-        var authors = creations.Select(creation => creation.UserId).Distinct().ToList();
+        var authors = rows.Select(row => row.UserId).Distinct().ToList();
         var urls = new Dictionary<int, string?>();
 
         foreach (var authorId in authors)
@@ -103,18 +224,18 @@ public sealed class FeedService(KuvDbContext dbContext, ProfilePhotoService phot
             urls[authorId] = await photos.UrlFor(authorId);
         }
 
-        return creations
-            .Select(creation => new FeedCreationResponse(
-                creation.Id,
-                creation.Title,
-                creation.Description,
-                creation.UserId,
-                creation.Username,
-                urls[creation.UserId],
-                creation.HasVideo,
-                creation.CreatedAt,
-                creation.Likes,
-                creation.LikedByViewer
+        return rows
+            .Select(row => new FeedCreationResponse(
+                row.Id,
+                row.Title,
+                row.Description,
+                row.UserId,
+                row.Username,
+                urls[row.UserId],
+                row.HasVideo,
+                row.CreatedAt,
+                row.Likes,
+                row.LikedByViewer
             ))
             .ToList();
     }
