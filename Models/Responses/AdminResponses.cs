@@ -16,7 +16,7 @@ namespace kuv_api.Models.Responses;
 /// Username of the user who made it.
 /// </param>
 /// <param name="HasVideo">
-/// Whether the creation has its preview (videos and thumbnail).
+/// Whether the creation has its preview (its two videos).
 /// </param>
 /// <param name="IsPublic">
 /// Whether other users can see it.

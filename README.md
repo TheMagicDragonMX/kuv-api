@@ -130,7 +130,7 @@ Programs, videos and profile pictures are files, not database rows, and they go 
 
 ## Creations
 
-A creation is split in two. **The database describes it** (`Models/Entities/Creation.cs`): owner, title, description, visibility, whether it has a video, and when it was created and updated. **Its folder holds the program**: `creations/{id}/` in the file store has `program.json` and the preview video, recorded twice by the web app: over the dark background (`preview-dark.webm` or `.mp4`) and over the light one (`preview-light.webm` or `.mp4`), so each theme shows the cube on its own background, and `thumbnail.png`, recorded with them: a 64x64 picture of the face that had the most LEDs on during the video, which the feed shows. Each creation lives in its own folder and deleting it deletes the folder (`Services/CreationStorage.cs`).
+A creation is split in two. **The database describes it** (`Models/Entities/Creation.cs`): owner, title, description, visibility, whether it has a video, and when it was created and updated. **Its folder holds the program**: `creations/{id}/` in the file store has `program.json` and the preview video, recorded twice by the web app: over the dark background (`preview-dark.webm` or `.mp4`) and over the light one (`preview-light.webm` or `.mp4`), so each theme shows the cube on its own background. Saving new videos deletes the old ones first, whatever their extension, so they are always replaced. Folders of creations recorded when there were thumbnails may still hold a `thumbnail.png`, which nothing reads any more. Each creation lives in its own folder and deleting it deletes the folder (`Services/CreationStorage.cs`).
 
 ```
 creations/7/
@@ -156,7 +156,7 @@ creations/7/
 
 ### Feed
 
-The home page of the web app is a feed of categories. Each category has its own endpoint under `/feed` (`Controllers/FeedController.cs`, `Services/FeedService.cs`) and needs a token. They only ever return **public** creations, with the author's username and picture. Each creation has `id`, `title`, `description` (or null), `authorId`, `authorUsername`, `authorPhoto` (a path on the API, or null), `hasVideo`, `createdAt`, `likes` (how many users liked it, the viewer included) and `likedByViewer`; its video is at `/creations/{id}/video?theme=dark` (or `light`) and its thumbnail at `/creations/{id}/thumbnail`.
+The home page of the web app is a feed of categories. Each category has its own endpoint under `/feed` (`Controllers/FeedController.cs`, `Services/FeedService.cs`) and needs a token. They only ever return **public** creations, with the author's username and picture. Each creation has `id`, `title`, `description` (or null), `authorId`, `authorUsername`, `authorPhoto` (a path on the API, or null), `hasVideo`, `createdAt`, `likes` (how many users liked it, the viewer included) and `likedByViewer`; its video is at `/creations/{id}/video?theme=dark` (or `light`).
 
 | Endpoint | What it does |
 |---|---|
@@ -171,9 +171,8 @@ The lists take `?limit=` (default `20`, between `1` and `50`). In the rankings, 
 ### Endpoints
 
 - Lists (`GET /creations/me`, `GET /creations/user/{id}`) return the description of each creation, **without** its program. `GET /creations/{id}`, `POST /creations` and `PUT /creations/{id}` return the description plus `programFile`, the content of `program.json` as an object.
-- `POST` and `PUT` are `multipart/form-data` with `title`, `description`, `isPublic`, `programFile` (the program file as JSON text) and optionally the preview: `videoDark` and `videoLight`, the two recordings, and `thumbnail`, a PNG of at most 64 KB. The three come together or not at all (`400` when only some do, or when the thumbnail is not a PNG). In a `PUT`, a missing `programFile` or missing videos leave the stored ones as they were.
-- `GET /creations/{id}/video?theme=` serves the recording for `dark` (the default) or `light`; any other theme is `400`. Creations saved when there was a single `preview.webm` serve that one for both themes until their video is generated again.
-- `GET /creations/{id}/thumbnail` serves the thumbnail (`image/png`); `404` when the creation has none, as with videos made before there were thumbnails. Like the video, it takes the token as `?access_token=` so an `<img>` can load it.
+- `POST` and `PUT` are `multipart/form-data` with `title`, `description`, `isPublic`, `programFile` (the program file as JSON text) and optionally the preview: `videoDark` and `videoLight`, the two recordings. They come together or not at all (`400` when only one does). When they come they replace the videos the creation had; in a `PUT`, a missing `programFile` or missing videos leave the stored ones as they were.
+- `GET /creations/{id}/video?theme=` serves the recording for `dark` (the default) or `light`; any other theme is `400`. Creations saved when there was a single `preview.webm` serve that one for both themes until their video is generated again. It answers `Cache-Control: private, no-cache` and supports `If-Modified-Since`: browsers keep the video but ask each time whether it changed, so one recorded again shows at once at the same address. It takes the token as `?access_token=` so a `<video>` can load it.
 - `GET /creations/{id}/info` returns what describes a creation without its program, in the shape of a creation of the feed (author with picture, `likes`, `likedByViewer`), and `GET /creations/{id}/program` returns its program file alone. They are two calls so the page of a creation can show its details while the program is still loading. Both follow the visibility of `GET /creations/{id}` (`403` for someone else's private creation, `404` when it does not exist).
 - `PUT /creations/{id}/like` likes a creation and `DELETE /creations/{id}/like` takes the like back; both answer `204` and do nothing when there is nothing to change (liking twice, or taking back a like that was not given). Liking needs the creation to be visible to the viewer (`403` otherwise); a missing creation is `404`. Likes are stored in `CreationLikes` (`Models/Entities/CreationLike.cs`), one row per user and creation, with when it was given; the migration `AddCreationLikes` creates it, apply it with `dotnet ef database update`.
 - The migration `DropCreationPrograms` removed the old `Creations.ProgramJson` and `EnvironmentJson` columns, **deleting the creations saved before programs moved to files** (there was no program file to keep them in). Their loose videos in `creations/*.webm`, if any are left on a server, can be deleted by hand.
@@ -191,9 +190,9 @@ UPDATE "Users" SET "IsSuperAdmin" = true WHERE "Username" = '<username>';
 | Endpoint | What it does |
 |---|---|
 | `GET /admin/creations` | Every creation of every user, the most recent first: `id`, `title`, `authorId`, `authorUsername`, `hasVideo`, `isPublic`, `createdAt` and `updatedAt`. |
-| `PUT /admin/creations/{id}/preview` | Replaces the preview of a creation: `multipart/form-data` with `videoDark`, `videoLight` and `thumbnail`, all three required, checked like in `PUT /creations/{id}`. Nothing else of the creation changes. |
+| `PUT /admin/creations/{id}/preview` | Replaces the preview of a creation: `multipart/form-data` with `videoDark` and `videoLight`, both required, checked like in `PUT /creations/{id}`, replacing the ones it had. Nothing else of the creation changes. |
 
-Super admins also get through the visibility check of `GET /creations/{id}`, its video and its thumbnail, so the panel can read the program of a private creation to record it and show what it recorded.
+Super admins also get through the visibility check of `GET /creations/{id}`, and its video, so the panel can read the program of a private creation to record it and show what it recorded.
 
 ## EF Core commands
 

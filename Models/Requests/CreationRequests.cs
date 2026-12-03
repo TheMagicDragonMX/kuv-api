@@ -74,21 +74,15 @@ public sealed class CreateCreationRequest
 
 	/// <summary>
 	/// The preview video recorded over the dark background (webm or mp4). Optional, but it comes with
-	/// <see cref="VideoLight"/> and <see cref="Thumbnail"/> or not at all.
+	/// <see cref="VideoLight"/> or not at all.
 	/// </summary>
 	public IFormFile? VideoDark { get; set; }
 
 	/// <summary>
 	/// The preview video recorded over the light background (webm or mp4). Optional, but it comes with
-	/// <see cref="VideoDark"/> and <see cref="Thumbnail"/> or not at all.
+	/// <see cref="VideoDark"/> or not at all.
 	/// </summary>
 	public IFormFile? VideoLight { get; set; }
-
-	/// <summary>
-	/// The thumbnail recorded with the videos: a 64x64 PNG of the face with the most LEDs on. It comes with the
-	/// videos or not at all.
-	/// </summary>
-	public IFormFile? Thumbnail { get; set; }
 }
 
 /// <summary>
@@ -119,25 +113,19 @@ public sealed class UpdateCreationRequest
 
 	/// <summary>
 	/// The preview video recorded over the dark background (webm or mp4). Left as they were when missing, but it comes with
-	/// <see cref="VideoLight"/> and <see cref="Thumbnail"/> or not at all.
+	/// <see cref="VideoLight"/> or not at all. When it comes, both videos replace the ones the creation had.
 	/// </summary>
 	public IFormFile? VideoDark { get; set; }
 
 	/// <summary>
 	/// The preview video recorded over the light background (webm or mp4). Left as they were when missing, but it comes with
-	/// <see cref="VideoDark"/> and <see cref="Thumbnail"/> or not at all.
+	/// <see cref="VideoDark"/> or not at all. When it comes, both videos replace the ones the creation had.
 	/// </summary>
 	public IFormFile? VideoLight { get; set; }
-
-	/// <summary>
-	/// The thumbnail recorded with the videos: a 64x64 PNG of the face with the most LEDs on. It comes with the
-	/// videos or not at all.
-	/// </summary>
-	public IFormFile? Thumbnail { get; set; }
 }
 
 /// <summary>
-/// The preview of a creation that a super admin records for it: the two videos and the thumbnail, all required.
+/// The preview of a creation that a super admin records for it: the two videos, both required.
 /// </summary>
 public sealed class SetPreviewRequest
 {
@@ -150,9 +138,4 @@ public sealed class SetPreviewRequest
 	/// The preview video recorded over the light background (webm or mp4).
 	/// </summary>
 	public required IFormFile VideoLight { get; set; }
-
-	/// <summary>
-	/// The thumbnail recorded with the videos: a 64x64 PNG of the face with the most LEDs on.
-	/// </summary>
-	public required IFormFile Thumbnail { get; set; }
 }

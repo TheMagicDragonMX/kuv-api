@@ -35,7 +35,7 @@ public sealed class AdminService(KuvDbContext dbContext, CreationService creatio
     }
 
     /// <summary>
-    /// Replaces the preview (videos and thumbnail) of any creation, whoever owns it.
+    /// Replaces the preview (the two videos) of any creation, whoever owns it.
     /// </summary>
     /// <param name="viewerId">
     /// The signed-in user.
@@ -44,7 +44,7 @@ public sealed class AdminService(KuvDbContext dbContext, CreationService creatio
     /// The creation whose preview is replaced.
     /// </param>
     /// <param name="request">
-    /// The two videos and the thumbnail.
+    /// The two videos.
     /// </param>
     /// <exception cref="ForbiddenException">
     /// The viewer is not a super admin.
@@ -53,7 +53,7 @@ public sealed class AdminService(KuvDbContext dbContext, CreationService creatio
     /// The creation does not exist.
     /// </exception>
     /// <exception cref="BadRequestException">
-    /// A file is missing or the thumbnail is not a small PNG.
+    /// A video is missing.
     /// </exception>
     public async Task<CreationResponse> SetPreview(int viewerId, int creationId, SetPreviewRequest request)
     {

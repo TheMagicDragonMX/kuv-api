@@ -112,24 +112,15 @@ public class CreationsController(CreationService creationService) : ControllerBa
 
 	/// <summary>
 	/// Streams or serves the video file for a creation, the one recorded for a theme (<c>dark</c>, the default, or
-	/// <c>light</c>).
+	/// <c>light</c>). Browsers keep it, but ask again each time whether it changed (answered with a <c>304</c> when it
+	/// did not), so a video recorded again shows at once at the same address.
 	/// </summary>
 	[HttpGet("{id:int}/video")]
 	public async Task<IActionResult> GetVideo(int id, [FromQuery] string theme = "dark")
 	{
 		var (video, contentType) = await creationService.GetCreationVideo(ViewerId(), id, theme);
+		Response.Headers.CacheControl = "private, no-cache";
 		return File(video.Content, contentType, video.LastModified, entityTag: null, enableRangeProcessing: true);
-	}
-
-	/// <summary>
-	/// Serves the thumbnail of a creation: a 64x64 PNG of the face of the cube with the most LEDs on during its
-	/// video, recorded with it.
-	/// </summary>
-	[HttpGet("{id:int}/thumbnail")]
-	public async Task<IActionResult> GetThumbnail(int id)
-	{
-		var thumbnail = await creationService.GetCreationThumbnail(ViewerId(), id);
-		return File(thumbnail.Content, "image/png");
 	}
 
 	/// <summary>

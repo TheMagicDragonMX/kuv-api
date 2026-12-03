@@ -32,7 +32,7 @@ public class AdminController(AdminService adminService) : ControllerBase
 	}
 
 	/// <summary>
-	/// Replaces the preview of any creation: <c>videoDark</c>, <c>videoLight</c> and <c>thumbnail</c>, all required.
+	/// Replaces the preview of any creation: <c>videoDark</c> and <c>videoLight</c>, both required.
 	/// Nothing else of the creation changes.
 	/// </summary>
 	/// <exception cref="ForbiddenException">
@@ -42,7 +42,7 @@ public class AdminController(AdminService adminService) : ControllerBase
 	/// The creation does not exist.
 	/// </exception>
 	/// <exception cref="BadRequestException">
-	/// A file is missing or the thumbnail is not a small PNG.
+	/// A video is missing.
 	/// </exception>
 	[HttpPut("creations/{id:int}/preview")]
 	[Consumes("multipart/form-data")]
