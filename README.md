@@ -153,6 +153,7 @@ creations/7/
 
 - The schema fixes the structure: `version`, `program` (`version`, `config`, `objects` as `create` blocks, `scripts` with a trigger and blocks that have an `op`) and `environment` (`background`, `backgrounds`, `startBackground`, `brightness`). Pictures are 64 × 64 colors written `#RRGGBB`, like the ones in the blocks.
 - The fields of each block are **not** in the schema: they are checked by the engine (`kuv-client/src/app/cube/engine/blocks`), so they live in one place only. When the structure changes, change the schema, `program.ts` in the client and the Python port together, and bump `version`.
+- Each object (`create` block) of `program.objects` may carry an `id`: text the web app gives it when it is drawn, which stays the same when the object is renamed. It is how the library of objects follows an object from one save to the next (see below); the engines accept it and do nothing with it.
 
 ### Feed
 
@@ -177,6 +178,20 @@ The lists take `?limit=` (default `20`, between `1` and `50`). In the rankings, 
 - `PUT /creations/{id}/like` likes a creation and `DELETE /creations/{id}/like` takes the like back; both answer `204` and do nothing when there is nothing to change (liking twice, or taking back a like that was not given). Liking needs the creation to be visible to the viewer (`403` otherwise); a missing creation is `404`. Likes are stored in `CreationLikes` (`Models/Entities/CreationLike.cs`), one row per user and creation, with when it was given; the migration `AddCreationLikes` creates it, apply it with `dotnet ef database update`.
 - The migration `DropCreationPrograms` removed the old `Creations.ProgramJson` and `EnvironmentJson` columns, **deleting the creations saved before programs moved to files** (there was no program file to keep them in). Their loose videos in `creations/*.webm`, if any are left on a server, can be deleted by hand.
 
+### Library of objects
+
+Every object of a creation is also in the **library**, so a user can see the objects of all their creations at once and reuse them. The library is the table `LibraryObjects` (`Models/Entities/LibraryObject.cs`, `Services/LibraryService.cs`): one row per object, with its creation, its `id` from the program (`ObjectId`), its name, its place in the list of objects (`Position`) and its drawing (`Drawing`, `jsonb`: `color`, and `pixels` and `costumes` when it has them; where it starts on the cube stays in the program). The migration `AddLibraryObjects` creates it; apply it with `dotnet ef database update`.
+
+- **The program file is the source of truth.** Every time a creation is saved with a program file (`POST /creations`, or `PUT /creations/{id}` with `programFile`), its rows are brought in line with the objects of the program: new objects get a row, the ones that changed have their row updated, and the rows of objects that are no longer in it are deleted. So editing an object in a creation edits it in the library, and deleting it from the creation deletes it from the library. Deleting the creation deletes its rows.
+- Objects without an `id` (programs saved before objects had one) are not in the library until the web app saves them again with one. An object whose id, name (1 to 64 characters) or drawing is not valid makes the save fail with `400`. Drawings follow [`Schemas/object-drawing.schema.json`](Schemas/object-drawing.schema.json), embedded and checked by `Services/ObjectDrawingValidator.cs`.
+- **Reusing an object** in another creation is up to the web app: it copies the object into the other program with a new `id`, so each creation has its own and they change apart.
+- **Common objects** are rows without a creation, offered to every user. The super admins manage them from their panel (see below).
+
+| Endpoint | What it does |
+|---|---|
+| `GET /objects/mine` | The objects of every creation of the signed-in user, grouped by creation, the creation changed last first: `creationId`, `title` and `objects`, each with `id`, `objectId`, `name`, `drawing` and `updatedAt`, in the order of the program. Creations without objects are left out. |
+| `GET /objects/common` | The common objects, in their order, with the same fields. It needs no token. |
+
 ## Super admins
 
 A super admin (`Users.IsSuperAdmin`) can see every creation, public or private, and record the preview of any of them, whoever owns it: the web app shows them a panel at `/admin` for it. Nobody becomes one through the API; it is set by hand in the database:
@@ -191,6 +206,10 @@ UPDATE "Users" SET "IsSuperAdmin" = true WHERE "Username" = '<username>';
 |---|---|
 | `GET /admin/creations` | Every creation of every user, the most recent first: `id`, `title`, `authorId`, `authorUsername`, `hasVideo`, `isPublic`, `createdAt` and `updatedAt`. |
 | `PUT /admin/creations/{id}/preview` | Replaces the preview of a creation: `multipart/form-data` with `videoDark` and `videoLight`, both required, checked like in `PUT /creations/{id}`, replacing the ones it had. Nothing else of the creation changes. |
+| `GET /admin/objects` | The common objects of the library, in their order. |
+| `POST /admin/objects` | Adds a common object after the others: JSON with `name` and `drawing` (checked like the objects of a creation). It gets an `objectId` of its own. |
+| `PUT /admin/objects/{id}` | Changes the `name` and `drawing` of a common object. `404` when `id` is not a common object. |
+| `DELETE /admin/objects/{id}` | Deletes a common object (`204`). Creations that copied it keep their copy. |
 
 Super admins also get through the visibility check of `GET /creations/{id}`, and its video, so the panel can read the program of a private creation to record it and show what it recorded.
 

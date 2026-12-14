@@ -30,6 +30,11 @@ public sealed class KuvDbContext(DbContextOptions<KuvDbContext> options) : DbCon
 	public DbSet<Creation> Creations => Set<Creation>();
 
 	/// <summary>
+	/// The library of objects: the objects of the creations, and the common ones.
+	/// </summary>
+	public DbSet<LibraryObject> LibraryObjects => Set<LibraryObject>();
+
+	/// <summary>
 	/// Comments and replies on creations.
 	/// </summary>
 	public DbSet<Comment> Comments => Set<Comment>();
@@ -102,7 +107,7 @@ public sealed class KuvDbContext(DbContextOptions<KuvDbContext> options) : DbCon
 	}
 
 	/// <summary>
-	/// Sets up the Google id of the users and the key and relations of the follows, creations, comments, likes, and reports.
+	/// Sets up the Google id of the users and the key and relations of the follows, creations, library objects, comments, likes, and reports.
 	/// </summary>
 	/// <param name="modelBuilder">
 	/// Builder of the model.
@@ -132,6 +137,16 @@ public sealed class KuvDbContext(DbContextOptions<KuvDbContext> options) : DbCon
 		{
 			entity.HasIndex(creation => creation.UserId);
 			entity.HasOne(creation => creation.User).WithMany().HasForeignKey(creation => creation.UserId).OnDelete(DeleteBehavior.Cascade);
+		});
+
+		// An object is once in the library of its creation; deleting the creation deletes its objects
+		modelBuilder.Entity<LibraryObject>(entity =>
+		{
+			entity.HasIndex(libraryObject => new { libraryObject.CreationId, libraryObject.ObjectId }).IsUnique();
+			entity.HasOne(libraryObject => libraryObject.Creation).WithMany().HasForeignKey(libraryObject => libraryObject.CreationId).OnDelete(DeleteBehavior.Cascade);
+			entity.Property(libraryObject => libraryObject.ObjectId).HasMaxLength(64);
+			entity.Property(libraryObject => libraryObject.Name).HasMaxLength(64);
+			entity.Property(libraryObject => libraryObject.Drawing).HasColumnType("jsonb");
 		});
 
 		modelBuilder.Entity<Comment>(entity =>

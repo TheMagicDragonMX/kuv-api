@@ -13,9 +13,11 @@ namespace kuv_api.Services;
 /// Manages user creations: what describes them is in the database, and each one has its own folder on disk with its
 /// program file and its videos (see <see cref="CreationStorage"/>).
 /// </summary>
-public sealed class CreationService(KuvDbContext db, CreationStorage storage, ProgramFileValidator validator, NotificationService notifications, FeedService feed)
+public sealed class CreationService(KuvDbContext db, CreationStorage storage, ProgramFileValidator validator, NotificationService notifications, FeedService feed, LibraryService library)
 {
 	private readonly KuvDbContext db = db;
+
+	private readonly LibraryService library = library;
 
 	private readonly FeedService feed = feed;
 
@@ -132,7 +134,7 @@ public sealed class CreationService(KuvDbContext db, CreationStorage storage, Pr
 
 	/// <summary>
 	/// Creates a new creation: a row in the database, a folder with its program file and, when given, its preview
-	/// (its two videos).
+	/// (its two videos). Its objects go to the library.
 	/// </summary>
 	public async Task<CreationDetailResponse> Create(int userId, CreateCreationRequest request)
 	{
@@ -158,20 +160,23 @@ public sealed class CreationService(KuvDbContext db, CreationStorage storage, Pr
 
 		try
 		{
+			await library.SyncCreation(creation.Id, programFile);
 			await storage.WriteProgramFile(creation.Id, programFile);
 
 			if (preview is var (dark, light))
 			{
 				await storage.WriteVideos(creation.Id, dark, light);
 				creation.HasVideo = true;
-				await db.SaveChangesAsync();
 			}
+
+			await db.SaveChangesAsync();
 		}
 
 		catch
 		{
-			// A creation without its files would be unusable, so it is taken back
+			// A creation without its files would be unusable, so it is taken back, with the objects it was adding to the library
 			await storage.DeleteFolder(creation.Id);
+			db.ChangeTracker.Clear();
 			db.Creations.Remove(creation);
 			await db.SaveChangesAsync();
 
@@ -187,7 +192,7 @@ public sealed class CreationService(KuvDbContext db, CreationStorage storage, Pr
 	}
 
 	/// <summary>
-	/// Updates an existing creation.
+	/// Updates an existing creation. A new program file also brings its objects in the library in line with it.
 	/// </summary>
 	public async Task<CreationDetailResponse> Update(int userId, int creationId, UpdateCreationRequest request)
 	{
@@ -219,6 +224,7 @@ public sealed class CreationService(KuvDbContext db, CreationStorage storage, Pr
 
 		if (programFile != null)
 		{
+			await library.SyncCreation(creation.Id, programFile);
 			await storage.WriteProgramFile(creation.Id, programFile);
 		}
 
@@ -264,7 +270,7 @@ public sealed class CreationService(KuvDbContext db, CreationStorage storage, Pr
 	}
 
 	/// <summary>
-	/// Deletes a creation and its associated video file.
+	/// Deletes a creation and its associated video file. Its objects leave the library with it.
 	/// </summary>
 	public async Task Delete(int userId, int creationId)
 	{

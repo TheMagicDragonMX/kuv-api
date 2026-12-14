@@ -53,6 +53,67 @@ public class AdminController(AdminService adminService) : ControllerBase
 	}
 
 	/// <summary>
+	/// The common objects of the library, in their order.
+	/// </summary>
+	/// <exception cref="ForbiddenException">
+	/// The viewer is not a super admin.
+	/// </exception>
+	[HttpGet("objects")]
+	public async Task<ActionResult<List<LibraryObjectResponse>>> GetCommonObjects()
+	{
+		return Ok(await adminService.GetCommonObjects(ViewerId()));
+	}
+
+	/// <summary>
+	/// Adds a common object: its <c>name</c> and its <c>drawing</c>.
+	/// </summary>
+	/// <exception cref="ForbiddenException">
+	/// The viewer is not a super admin.
+	/// </exception>
+	/// <exception cref="BadRequestException">
+	/// The name is empty or too long, or the drawing is not valid.
+	/// </exception>
+	[HttpPost("objects")]
+	public async Task<ActionResult<LibraryObjectResponse>> CreateCommonObject(CommonObjectRequest request)
+	{
+		return Ok(await adminService.CreateCommonObject(ViewerId(), request));
+	}
+
+	/// <summary>
+	/// Changes the name and drawing of a common object.
+	/// </summary>
+	/// <exception cref="ForbiddenException">
+	/// The viewer is not a super admin.
+	/// </exception>
+	/// <exception cref="NotFoundException">
+	/// There is no common object with that id.
+	/// </exception>
+	/// <exception cref="BadRequestException">
+	/// The name is empty or too long, or the drawing is not valid.
+	/// </exception>
+	[HttpPut("objects/{id:int}")]
+	public async Task<ActionResult<LibraryObjectResponse>> UpdateCommonObject(int id, CommonObjectRequest request)
+	{
+		return Ok(await adminService.UpdateCommonObject(ViewerId(), id, request));
+	}
+
+	/// <summary>
+	/// Deletes a common object. Creations that copied it keep their copy.
+	/// </summary>
+	/// <exception cref="ForbiddenException">
+	/// The viewer is not a super admin.
+	/// </exception>
+	/// <exception cref="NotFoundException">
+	/// There is no common object with that id.
+	/// </exception>
+	[HttpDelete("objects/{id:int}")]
+	public async Task<IActionResult> DeleteCommonObject(int id)
+	{
+		await adminService.DeleteCommonObject(ViewerId(), id);
+		return NoContent();
+	}
+
+	/// <summary>
 	/// Lists moderation reports, optionally filtered by status.
 	/// </summary>
 	[HttpGet("reports")]

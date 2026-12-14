@@ -143,6 +143,8 @@ builder.Services.AddSingleton<ProfilePhotoService>();
 builder.Services.AddScoped<ProfileService>();
 builder.Services.AddSingleton<CreationStorage>();
 builder.Services.AddSingleton<ProgramFileValidator>();
+builder.Services.AddSingleton<ObjectDrawingValidator>();
+builder.Services.AddScoped<LibraryService>();
 builder.Services.AddScoped<CreationService>();
 builder.Services.AddScoped<AdminService>();
 builder.Services.AddScoped<CommentService>();

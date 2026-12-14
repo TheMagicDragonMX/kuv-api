@@ -10,9 +10,11 @@ namespace kuv_api.Services;
 /// What only super admins can do (<see cref="Models.Entities.User.IsSuperAdmin"/>). Every method checks the viewer
 /// first, then does the work through the service it belongs to.
 /// </summary>
-public sealed class AdminService(KuvDbContext dbContext, CreationService creationService, NotificationService notifications)
+public sealed class AdminService(KuvDbContext dbContext, CreationService creationService, NotificationService notifications, LibraryService library)
 {
     private readonly KuvDbContext dbContext = dbContext;
+
+    private readonly LibraryService library = library;
 
     private readonly CreationService creationService = creationService;
 
@@ -202,6 +204,93 @@ public sealed class AdminService(KuvDbContext dbContext, CreationService creatio
     /// <exception cref="ForbiddenException">
     /// The viewer is not a super admin (or no longer exists).
     /// </exception>
+    /// <summary>
+    /// The common objects of the library, in their order.
+    /// </summary>
+    /// <param name="viewerId">
+    /// The signed-in user.
+    /// </param>
+    /// <exception cref="ForbiddenException">
+    /// The viewer is not a super admin.
+    /// </exception>
+    public async Task<List<LibraryObjectResponse>> GetCommonObjects(int viewerId)
+    {
+        await RequireSuperAdmin(viewerId);
+
+        return await library.GetCommonObjects();
+    }
+
+    /// <summary>
+    /// Adds a common object to the library.
+    /// </summary>
+    /// <param name="viewerId">
+    /// The signed-in user.
+    /// </param>
+    /// <param name="request">
+    /// Its name and drawing.
+    /// </param>
+    /// <exception cref="ForbiddenException">
+    /// The viewer is not a super admin.
+    /// </exception>
+    /// <exception cref="BadRequestException">
+    /// The name is empty or too long, or the drawing is not valid.
+    /// </exception>
+    public async Task<LibraryObjectResponse> CreateCommonObject(int viewerId, CommonObjectRequest request)
+    {
+        await RequireSuperAdmin(viewerId);
+
+        return await library.CreateCommonObject(request);
+    }
+
+    /// <summary>
+    /// Changes the name and drawing of a common object.
+    /// </summary>
+    /// <param name="viewerId">
+    /// The signed-in user.
+    /// </param>
+    /// <param name="id">
+    /// The row of the object.
+    /// </param>
+    /// <param name="request">
+    /// Its new name and drawing.
+    /// </param>
+    /// <exception cref="ForbiddenException">
+    /// The viewer is not a super admin.
+    /// </exception>
+    /// <exception cref="NotFoundException">
+    /// There is no common object with that id.
+    /// </exception>
+    /// <exception cref="BadRequestException">
+    /// The name is empty or too long, or the drawing is not valid.
+    /// </exception>
+    public async Task<LibraryObjectResponse> UpdateCommonObject(int viewerId, int id, CommonObjectRequest request)
+    {
+        await RequireSuperAdmin(viewerId);
+
+        return await library.UpdateCommonObject(id, request);
+    }
+
+    /// <summary>
+    /// Deletes a common object. Creations that copied it keep their copy.
+    /// </summary>
+    /// <param name="viewerId">
+    /// The signed-in user.
+    /// </param>
+    /// <param name="id">
+    /// The row of the object.
+    /// </param>
+    /// <exception cref="ForbiddenException">
+    /// The viewer is not a super admin.
+    /// </exception>
+    /// <exception cref="NotFoundException">
+    /// There is no common object with that id.
+    /// </exception>
+    public async Task DeleteCommonObject(int viewerId, int id)
+    {
+        await RequireSuperAdmin(viewerId);
+        await library.DeleteCommonObject(id);
+    }
+
     private async Task RequireSuperAdmin(int viewerId)
     {
         if (!await dbContext.Users.AnyAsync(user => user.Id == viewerId && user.IsSuperAdmin))

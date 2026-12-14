@@ -56,7 +56,13 @@
       "type": "object",
       "required": ["op"],
       "properties": {
-        "op": { "const": "create" }
+        "op": { "const": "create" },
+        "id": {
+          "description": "The object's own id, which stays the same when it is renamed. The library of objects follows the object by it.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
       }
     },
     "trigger": {

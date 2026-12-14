@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kuv.lol/schemas/object-drawing.schema.json",
+  "title": "Kü-V object drawing",
+  "description": "The drawing of an object of the library: the fields of a create block that say how it looks (its color, pixels and costumes), without where it starts on the cube. Colors are written #RRGGBB.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["color"],
+  "properties": {
+    "color": { "$ref": "#/$defs/color" },
+    "pixels": { "$ref": "#/$defs/pixels" },
+    "costumes": {
+      "description": "The looks the object can switch between. The first one is how it starts.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "color"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "color": { "$ref": "#/$defs/color" },
+          "pixels": { "$ref": "#/$defs/pixels" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "pixels": {
+      "description": "The cells of the shape around its center. The drawing grid of the web app is 31 x 31.",
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["dx", "dy"],
+        "properties": {
+          "dx": { "type": "integer" },
+          "dy": { "type": "integer" },
+          "color": { "$ref": "#/$defs/color" }
+        }
+      }
+    }
+  }
+}
