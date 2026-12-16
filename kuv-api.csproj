@@ -25,6 +25,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Schemas\program-file.schema.json" LogicalName="program-file.schema.json" />
     <EmbeddedResource Include="Schemas\object-drawing.schema.json" LogicalName="object-drawing.schema.json" />
+    <EmbeddedResource Include="Schemas\background-drawing.schema.json" LogicalName="background-drawing.schema.json" />
   </ItemGroup>
 
 </Project>

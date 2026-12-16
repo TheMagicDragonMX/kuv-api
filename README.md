@@ -153,7 +153,7 @@ creations/7/
 
 - The schema fixes the structure: `version`, `program` (`version`, `config`, `objects` as `create` blocks, `scripts` with a trigger and blocks that have an `op`) and `environment` (`background`, `backgrounds`, `startBackground`, `brightness`). Pictures are 64 × 64 colors written `#RRGGBB`, like the ones in the blocks.
 - The fields of each block are **not** in the schema: they are checked by the engine (`kuv-client/src/app/cube/engine/blocks`), so they live in one place only. When the structure changes, change the schema, `program.ts` in the client and the Python port together, and bump `version`.
-- Each object (`create` block) of `program.objects` may carry an `id`: text the web app gives it when it is drawn, which stays the same when the object is renamed. It is how the library of objects follows an object from one save to the next (see below); the engines accept it and do nothing with it.
+- Each object (`create` block) of `program.objects` may carry an `id`: text the web app gives it when it is drawn, which stays the same when the object is renamed. It is how the library of objects follows an object from one save to the next (see below); the engines accept it and do nothing with it. Each background of `environment.backgrounds` may carry an `id` too, and a `design` that says how its picture was made; the engines only use its `name` and `images`.
 
 ### Feed
 
@@ -183,7 +183,7 @@ The lists take `?limit=` (default `20`, between `1` and `50`). In the rankings, 
 Every object of a creation is also in the **library**, so a user can see the objects of all their creations at once and reuse them. The library is the table `LibraryObjects` (`Models/Entities/LibraryObject.cs`, `Services/LibraryService.cs`): one row per object, with its creation, its `id` from the program (`ObjectId`), its name, its place in the list of objects (`Position`) and its drawing (`Drawing`, `jsonb`: `color`, and `pixels` and `costumes` when it has them; where it starts on the cube stays in the program). The migration `AddLibraryObjects` creates it; apply it with `dotnet ef database update`.
 
 - **The program file is the source of truth.** Every time a creation is saved with a program file (`POST /creations`, or `PUT /creations/{id}` with `programFile`), its rows are brought in line with the objects of the program: new objects get a row, the ones that changed have their row updated, and the rows of objects that are no longer in it are deleted. So editing an object in a creation edits it in the library, and deleting it from the creation deletes it from the library. Deleting the creation deletes its rows.
-- Objects without an `id` (programs saved before objects had one) are not in the library until the web app saves them again with one. An object whose id, name (1 to 64 characters) or drawing is not valid makes the save fail with `400`. Drawings follow [`Schemas/object-drawing.schema.json`](Schemas/object-drawing.schema.json), embedded and checked by `Services/ObjectDrawingValidator.cs`.
+- Objects without an `id` (programs saved before objects had one) are not in the library until the web app saves them again with one. An object whose id, name (1 to 64 characters) or drawing is not valid makes the save fail with `400`. Drawings follow [`Schemas/object-drawing.schema.json`](Schemas/object-drawing.schema.json), embedded and checked by `Services/ObjectDrawingValidator.cs` (a `DrawingValidator`).
 - **Reusing an object** in another creation is up to the web app: it copies the object into the other program with a new `id`, so each creation has its own and they change apart.
 - **Common objects** are rows without a creation, offered to every user. The super admins manage them from their panel (see below).
 
@@ -191,6 +191,17 @@ Every object of a creation is also in the **library**, so a user can see the obj
 |---|---|
 | `GET /objects/mine` | The objects of every creation of the signed-in user, grouped by creation, the creation changed last first: `creationId`, `title` and `objects`, each with `id`, `objectId`, `name`, `drawing` and `updatedAt`, in the order of the program. Creations without objects are left out. |
 | `GET /objects/common` | The common objects, in their order, with the same fields. It needs no token. |
+
+### Library of backgrounds
+
+The backgrounds of a creation (`environment.backgrounds`) are in the library too, with the same rules as the objects: the program file is the source of truth, rows follow the `id` of each background, backgrounds without one are left out, names have 1 to 64 characters, and rows without a creation are the common ones. The table is `LibraryBackgrounds` (`Models/Entities/LibraryBackground.cs`, `Services/BackgroundLibraryService.cs`); the migration `AddLibraryBackgrounds` creates it, apply it with `dotnet ef database update`.
+
+The `Drawing` (`jsonb`) follows [`Schemas/background-drawing.schema.json`](Schemas/background-drawing.schema.json): `pictures`, each with its `faces` and its 64 × 64 `pixels` (the program file repeats the picture on every face; here it is once), and `design`, how it was made, when it is a plain color (`{ type: "color", color }`) or a gradient (`{ type: "gradient", points: [ { x, y, color } ] }`), so the web app can edit it again.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /backgrounds/mine` | The backgrounds of every creation of the signed-in user, grouped by creation, the creation changed last first: `creationId`, `title` and `backgrounds`, each with `id`, `backgroundId`, `name`, `drawing` and `updatedAt`. |
+| `GET /backgrounds/common` | The common backgrounds, in their order, with the same fields. It needs no token. |
 
 ## Super admins
 
@@ -210,6 +221,7 @@ UPDATE "Users" SET "IsSuperAdmin" = true WHERE "Username" = '<username>';
 | `POST /admin/objects` | Adds a common object after the others: JSON with `name` and `drawing` (checked like the objects of a creation). It gets an `objectId` of its own. |
 | `PUT /admin/objects/{id}` | Changes the `name` and `drawing` of a common object. `404` when `id` is not a common object. |
 | `DELETE /admin/objects/{id}` | Deletes a common object (`204`). Creations that copied it keep their copy. |
+| `GET`, `POST /admin/backgrounds` and `PUT`, `DELETE /admin/backgrounds/{id}` | The same for the common backgrounds of the library. |
 
 Super admins also get through the visibility check of `GET /creations/{id}`, and its video, so the panel can read the program of a private creation to record it and show what it recorded.
 

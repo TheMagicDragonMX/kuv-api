@@ -114,6 +114,67 @@ public class AdminController(AdminService adminService) : ControllerBase
 	}
 
 	/// <summary>
+	/// The common backgrounds of the library, in their order.
+	/// </summary>
+	/// <exception cref="ForbiddenException">
+	/// The viewer is not a super admin.
+	/// </exception>
+	[HttpGet("backgrounds")]
+	public async Task<ActionResult<List<LibraryBackgroundResponse>>> GetCommonBackgrounds()
+	{
+		return Ok(await adminService.GetCommonBackgrounds(ViewerId()));
+	}
+
+	/// <summary>
+	/// Adds a common background: its <c>name</c> and its <c>drawing</c>.
+	/// </summary>
+	/// <exception cref="ForbiddenException">
+	/// The viewer is not a super admin.
+	/// </exception>
+	/// <exception cref="BadRequestException">
+	/// The name is empty or too long, or the drawing is not valid.
+	/// </exception>
+	[HttpPost("backgrounds")]
+	public async Task<ActionResult<LibraryBackgroundResponse>> CreateCommonBackground(CommonBackgroundRequest request)
+	{
+		return Ok(await adminService.CreateCommonBackground(ViewerId(), request));
+	}
+
+	/// <summary>
+	/// Changes the name and drawing of a common background.
+	/// </summary>
+	/// <exception cref="ForbiddenException">
+	/// The viewer is not a super admin.
+	/// </exception>
+	/// <exception cref="NotFoundException">
+	/// There is no common background with that id.
+	/// </exception>
+	/// <exception cref="BadRequestException">
+	/// The name is empty or too long, or the drawing is not valid.
+	/// </exception>
+	[HttpPut("backgrounds/{id:int}")]
+	public async Task<ActionResult<LibraryBackgroundResponse>> UpdateCommonBackground(int id, CommonBackgroundRequest request)
+	{
+		return Ok(await adminService.UpdateCommonBackground(ViewerId(), id, request));
+	}
+
+	/// <summary>
+	/// Deletes a common background. Creations that copied it keep their copy.
+	/// </summary>
+	/// <exception cref="ForbiddenException">
+	/// The viewer is not a super admin.
+	/// </exception>
+	/// <exception cref="NotFoundException">
+	/// There is no common background with that id.
+	/// </exception>
+	[HttpDelete("backgrounds/{id:int}")]
+	public async Task<IActionResult> DeleteCommonBackground(int id)
+	{
+		await adminService.DeleteCommonBackground(ViewerId(), id);
+		return NoContent();
+	}
+
+	/// <summary>
 	/// Lists moderation reports, optionally filtered by status.
 	/// </summary>
 	[HttpGet("reports")]

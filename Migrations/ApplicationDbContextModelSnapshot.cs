@@ -156,6 +156,48 @@ namespace kuv_api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("kuv_api.Models.Entities.LibraryBackground", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BackgroundId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreationId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Drawing")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreationId", "BackgroundId")
+                        .IsUnique();
+
+                    b.ToTable("LibraryBackgrounds");
+                });
+
             modelBuilder.Entity("kuv_api.Models.Entities.LibraryObject", b =>
                 {
                     b.Property<int>("Id")
@@ -468,6 +510,16 @@ namespace kuv_api.Migrations
                     b.Navigation("Followed");
 
                     b.Navigation("Follower");
+                });
+
+            modelBuilder.Entity("kuv_api.Models.Entities.LibraryBackground", b =>
+                {
+                    b.HasOne("kuv_api.Models.Entities.Creation", "Creation")
+                        .WithMany()
+                        .HasForeignKey("CreationId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Creation");
                 });
 
             modelBuilder.Entity("kuv_api.Models.Entities.LibraryObject", b =>

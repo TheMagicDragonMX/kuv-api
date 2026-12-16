@@ -10,11 +10,13 @@ namespace kuv_api.Services;
 /// What only super admins can do (<see cref="Models.Entities.User.IsSuperAdmin"/>). Every method checks the viewer
 /// first, then does the work through the service it belongs to.
 /// </summary>
-public sealed class AdminService(KuvDbContext dbContext, CreationService creationService, NotificationService notifications, LibraryService library)
+public sealed class AdminService(KuvDbContext dbContext, CreationService creationService, NotificationService notifications, LibraryService library, BackgroundLibraryService backgrounds)
 {
     private readonly KuvDbContext dbContext = dbContext;
 
     private readonly LibraryService library = library;
+
+    private readonly BackgroundLibraryService backgrounds = backgrounds;
 
     private readonly CreationService creationService = creationService;
 
@@ -199,12 +201,6 @@ public sealed class AdminService(KuvDbContext dbContext, CreationService creatio
     }
 
     /// <summary>
-    /// Lets only super admins through.
-    /// </summary>
-    /// <exception cref="ForbiddenException">
-    /// The viewer is not a super admin (or no longer exists).
-    /// </exception>
-    /// <summary>
     /// The common objects of the library, in their order.
     /// </summary>
     /// <param name="viewerId">
@@ -291,6 +287,99 @@ public sealed class AdminService(KuvDbContext dbContext, CreationService creatio
         await library.DeleteCommonObject(id);
     }
 
+    /// <summary>
+    /// The common backgrounds of the library, in their order.
+    /// </summary>
+    /// <param name="viewerId">
+    /// The signed-in user.
+    /// </param>
+    /// <exception cref="ForbiddenException">
+    /// The viewer is not a super admin.
+    /// </exception>
+    public async Task<List<LibraryBackgroundResponse>> GetCommonBackgrounds(int viewerId)
+    {
+        await RequireSuperAdmin(viewerId);
+
+        return await backgrounds.GetCommonBackgrounds();
+    }
+
+    /// <summary>
+    /// Adds a common background to the library.
+    /// </summary>
+    /// <param name="viewerId">
+    /// The signed-in user.
+    /// </param>
+    /// <param name="request">
+    /// Its name and drawing.
+    /// </param>
+    /// <exception cref="ForbiddenException">
+    /// The viewer is not a super admin.
+    /// </exception>
+    /// <exception cref="BadRequestException">
+    /// The name is empty or too long, or the drawing is not valid.
+    /// </exception>
+    public async Task<LibraryBackgroundResponse> CreateCommonBackground(int viewerId, CommonBackgroundRequest request)
+    {
+        await RequireSuperAdmin(viewerId);
+
+        return await backgrounds.CreateCommonBackground(request);
+    }
+
+    /// <summary>
+    /// Changes the name and drawing of a common background.
+    /// </summary>
+    /// <param name="viewerId">
+    /// The signed-in user.
+    /// </param>
+    /// <param name="id">
+    /// The row of the background.
+    /// </param>
+    /// <param name="request">
+    /// Its new name and drawing.
+    /// </param>
+    /// <exception cref="ForbiddenException">
+    /// The viewer is not a super admin.
+    /// </exception>
+    /// <exception cref="NotFoundException">
+    /// There is no common background with that id.
+    /// </exception>
+    /// <exception cref="BadRequestException">
+    /// The name is empty or too long, or the drawing is not valid.
+    /// </exception>
+    public async Task<LibraryBackgroundResponse> UpdateCommonBackground(int viewerId, int id, CommonBackgroundRequest request)
+    {
+        await RequireSuperAdmin(viewerId);
+
+        return await backgrounds.UpdateCommonBackground(id, request);
+    }
+
+    /// <summary>
+    /// Deletes a common background. Creations that copied it keep their copy.
+    /// </summary>
+    /// <param name="viewerId">
+    /// The signed-in user.
+    /// </param>
+    /// <param name="id">
+    /// The row of the background.
+    /// </param>
+    /// <exception cref="ForbiddenException">
+    /// The viewer is not a super admin.
+    /// </exception>
+    /// <exception cref="NotFoundException">
+    /// There is no common background with that id.
+    /// </exception>
+    public async Task DeleteCommonBackground(int viewerId, int id)
+    {
+        await RequireSuperAdmin(viewerId);
+        await backgrounds.DeleteCommonBackground(id);
+    }
+
+    /// <summary>
+    /// Lets only super admins through.
+    /// </summary>
+    /// <exception cref="ForbiddenException">
+    /// The viewer is not a super admin (or no longer exists).
+    /// </exception>
     private async Task RequireSuperAdmin(int viewerId)
     {
         if (!await dbContext.Users.AnyAsync(user => user.Id == viewerId && user.IsSuperAdmin))

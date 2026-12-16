@@ -35,6 +35,11 @@ public sealed class KuvDbContext(DbContextOptions<KuvDbContext> options) : DbCon
 	public DbSet<LibraryObject> LibraryObjects => Set<LibraryObject>();
 
 	/// <summary>
+	/// The library of backgrounds: the backgrounds of the creations, and the common ones.
+	/// </summary>
+	public DbSet<LibraryBackground> LibraryBackgrounds => Set<LibraryBackground>();
+
+	/// <summary>
 	/// Comments and replies on creations.
 	/// </summary>
 	public DbSet<Comment> Comments => Set<Comment>();
@@ -107,7 +112,7 @@ public sealed class KuvDbContext(DbContextOptions<KuvDbContext> options) : DbCon
 	}
 
 	/// <summary>
-	/// Sets up the Google id of the users and the key and relations of the follows, creations, library objects, comments, likes, and reports.
+	/// Sets up the Google id of the users and the key and relations of the follows, creations, library objects and backgrounds, comments, likes, and reports.
 	/// </summary>
 	/// <param name="modelBuilder">
 	/// Builder of the model.
@@ -147,6 +152,16 @@ public sealed class KuvDbContext(DbContextOptions<KuvDbContext> options) : DbCon
 			entity.Property(libraryObject => libraryObject.ObjectId).HasMaxLength(64);
 			entity.Property(libraryObject => libraryObject.Name).HasMaxLength(64);
 			entity.Property(libraryObject => libraryObject.Drawing).HasColumnType("jsonb");
+		});
+
+		// The same for the backgrounds
+		modelBuilder.Entity<LibraryBackground>(entity =>
+		{
+			entity.HasIndex(libraryBackground => new { libraryBackground.CreationId, libraryBackground.BackgroundId }).IsUnique();
+			entity.HasOne(libraryBackground => libraryBackground.Creation).WithMany().HasForeignKey(libraryBackground => libraryBackground.CreationId).OnDelete(DeleteBehavior.Cascade);
+			entity.Property(libraryBackground => libraryBackground.BackgroundId).HasMaxLength(64);
+			entity.Property(libraryBackground => libraryBackground.Name).HasMaxLength(64);
+			entity.Property(libraryBackground => libraryBackground.Drawing).HasColumnType("jsonb");
 		});
 
 		modelBuilder.Entity<Comment>(entity =>
